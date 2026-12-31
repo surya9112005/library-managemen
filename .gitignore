@@ -1,0 +1,7 @@
+# Compiled binary / runtime data
+*.o
+*.out
+booklibrary.bin
+a.out
+librarymanagement
+.DS_Store
