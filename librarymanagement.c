@@ -23,7 +23,7 @@ struct Book {
 };
 
 // Function declarations
-void saveBookDetails(struct Book *books, int count);
+int saveBookDetails(struct Book *books, int count);
 void displayCategoryWiseList(struct Book *books, int count);
 void displayCategoryWiseTotalAndAverage(struct Book *books, int count);
 void displayBookDetails(struct Book *books, int count, int bookNumber);
@@ -31,6 +31,22 @@ void saveBookDetailsToFile(struct Book *books, int count);
 int loadBookDetailsFromFile(struct Book *books);
 void deleteBook(struct Book *books, int *count, int bookNumber);
 void clearAllBooks(struct Book *books, int *count);
+
+// Portable line reader: strips the trailing newline and truncates safely.
+static void readLine(char *buffer, size_t size) {
+    if (size == 0) return;
+    if (fgets(buffer, (int)size, stdin) == NULL) {
+        buffer[0] = '\0';
+        return;
+    }
+    size_t len = strlen(buffer);
+    if (len > 0 && buffer[len - 1] == '\n') {
+        buffer[len - 1] = '\0';
+    } else {
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) { }
+    }
+}
 
 int main() {
 	
@@ -63,15 +79,16 @@ int main() {
         if (scanf("%d", &choice) != 1) {
             printf("\t\t\t\t\tInvalid input for choice. Please enter a valid number.\n");
             // Clear the input buffer
-            while (getchar() != '\n');
+            while (getchar() != '\n' && !feof(stdin)) { }
             continue;
         }
 
         switch (choice) {
             case 1:
-                saveBookDetails(books, bookCount);
-                saveBookDetailsToFile(books, bookCount);  // Save to binary file after each addition
-                bookCount++;
+                if (saveBookDetails(books, bookCount)) {
+                    bookCount++;
+                    saveBookDetailsToFile(books, bookCount);  // Persist after each addition
+                }
                 break;
             case 2:
                 displayCategoryWiseList(books, bookCount);
@@ -85,7 +102,7 @@ int main() {
                 if (scanf("%d", &bookNumber) != 1) {
                     printf("\t\t\t\t\tInvalid input for Book Number. Please enter a valid number.\n");
                     // Clear the input buffer
-                    while (getchar() != '\n');
+                    while (getchar() != '\n' && !feof(stdin)) { }
                     continue;
                 }
                 displayBookDetails(books, bookCount, bookNumber);
@@ -97,7 +114,7 @@ int main() {
                 if (scanf("%d", &bookNumber) != 1) {
                     printf("\t\t\t\t\tInvalid input for Book Number. Please enter a valid number.\n");
                     // Clear the input buffer
-                    while (getchar() != '\n');
+                    while (getchar() != '\n' && !feof(stdin)) { }
                     continue;
                 }
                 deleteBook(books, &bookCount, bookNumber);
@@ -110,7 +127,6 @@ int main() {
                 break;
             case 7:
                 printf("\t\t\t\t\tExiting program.\n");
-                free(books);
                 break;
             default:
                 printf("\t\t\t\t\tInvalid choice. Please enter a number between 1 and 7.\n");
@@ -124,22 +140,22 @@ int main() {
 }
 
 // Function to save book details with input validation
-void saveBookDetails(struct Book *books, int count) {
+int saveBookDetails(struct Book *books, int count) {
     if (count < MAX_BOOKS) {
         int bookNumber;
         printf("\t\t\t\t\tEnter Book Number: ");
         if (scanf("%d", &bookNumber) != 1) {
             printf("\t\t\t\t\tInvalid input for Book Number. Please enter a valid number.\n");
             // Clear the input buffer
-            while (getchar() != '\n');
-            return;
+            while (getchar() != '\n' && !feof(stdin)) { }
+            return 0;
         }
-        getch();
+        while (getchar() != '\n' && !feof(stdin)) { }
 
         // Validate that Book Number contains only numbers
         if (bookNumber < 0) {
             printf("\t\t\t\t\tInvalid input for Book Number. Please enter a non-negative number.\n");
-            return;
+            return 0;
         }
 
         int i;
@@ -147,19 +163,17 @@ void saveBookDetails(struct Book *books, int count) {
         for (i = 0; i < count; i++) {
             if (books[i].bookNumber == bookNumber) {
                 printf("\t\t\t\t\tBook Number %d already exists. Please enter a different Number.\n", bookNumber);
-                return;
+                return 0;
             }
         }
         // Continue with other inputs if Book Number is valid
         books[count].bookNumber = bookNumber;
         
 		printf("\t\t\t\t\tEnter Book Title: ");
-		getchar();
-		gets(books[count].bookTitle);
-		
+		readLine(books[count].bookTitle, sizeof(books[count].bookTitle));
+
 		printf("\t\t\t\t\tEnter Author: ");
-		gets(books[count].author);
-		getchar();
+		readLine(books[count].author, sizeof(books[count].author));
         printf("\t\t\t\t\tEnter Number of Pages: ");
         scanf("%d", &books[count].numPages);
 
@@ -178,6 +192,7 @@ void saveBookDetails(struct Book *books, int count) {
 	else {
     	printf("\t\t\t\t\tMaximum number of books reached. Cannot add more books.\n");
     }
+    return 1;
 }
 
 // Function to display category-wise list of books
@@ -221,7 +236,7 @@ void displayCategoryWiseTotalAndAverage(struct Book *books, int count) {
     if (scanf("%d", &categoryChoice) != 1) {
         printf("\t\t\t\t\tInvalid input for Category. Please enter a valid number.\n");
         // Clear the input buffer
-        while (getchar() != '\n');
+        while (getchar() != '\n' && !feof(stdin)) { }
         return;
     }
 
@@ -237,7 +252,7 @@ void displayCategoryWiseTotalAndAverage(struct Book *books, int count) {
 
     // Calculate category-wise total cost and count of books
     for ( i = 0; i < count; i++) {
-        if (books[i].category == categoryChoice) {
+        if ((int)books[i].category == categoryChoice) {
             totalCost += books[i].bookCost;
             bookCount++;
         }
@@ -285,7 +300,7 @@ void displayBookDetails(struct Book *books, int count, int bookNumber) {
 
 // Function to save book details to binary file
 void saveBookDetailsToFile(struct Book *books, int count) {
-    FILE *file = fopen(FILENAME, "ab+");
+    FILE *file = fopen(FILENAME, "wb");  // Rewrite full snapshot so deletes/clears persist
     if (file != NULL) {
         fwrite(books, sizeof(struct Book), count, file);
         fclose(file);
@@ -299,7 +314,7 @@ int loadBookDetailsFromFile(struct Book *books) {
     FILE *file = fopen(FILENAME, "rb");
     int count = 0;
     if (file != NULL) {
-        while (fread(&books[count], sizeof(struct Book), 1, file) == 1) {
+        while (count < MAX_BOOKS && fread(&books[count], sizeof(struct Book), 1, file) == 1) {
             count++;
         }
         fclose(file);
@@ -335,6 +350,7 @@ void deleteBook(struct Book *books, int *count, int bookNumber) {
 
 // Function to clear all book details
 void clearAllBooks(struct Book *books, int *count) {
+    (void)books;
     *count = 0;
     printf("\t\t\t\t\tAll book details are cleared.\n");
 }

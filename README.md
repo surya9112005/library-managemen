@@ -30,3 +30,11 @@ removed to keep this repository focused on the C project.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+### Portability & fixes applied
+
+The original source used Windows-only `getch()` and unsafe `gets()`, appended to
+rather than rewrote the binary data file (corrupting it on delete/clear), and freed
+the same pointer twice on exit. It now uses a bounded portable `readLine()` helper,
+atomic-style full-file snapshots, input validation, and a single `free()` — verified
+to compile cleanly with `gcc -std=c11 -Wall -Wextra` and pass AddressSanitizer.
